@@ -1,0 +1,8 @@
+# Follow-ups (public profile pages work)
+
+1. **DB-backed scripts cannot run concurrently.** `test:draft-persistence`, `test:project-duplicates`, `test:ownership*` and `test:persistence` use fixed test user ids and shared skill rows, and the publish path uses Serializable transactions. Run in parallel they fail with `P2034` (write conflict) and `P2002` (unique constraint); this was reproduced on the dev database. Run them serially. Fix: give each run unique ids and skill slugs. The original intermittent failures were not captured, so their cause is unconfirmed.
+2. **Test cleanup debt.** `test:ownership` soft-deletes its profile and leaves an "Ownership Test" tombstone (plus one ask, two submissions and two consent records) every run. About 35 older ones remain on the dev database. Add cleanup to the script, or a purge script restricted to records labelled "Ownership Test" with no owner.
+3. **Unexplained dev change.** The `verification` table on dev went from 1 row to 0 during testing. Cause unknown (possibly an expired or consumed magic-link token). No profile data was involved.
+4. **Layout padding.** `main` computes to zero horizontal padding on `/join`, `/ask` and `/p/[id]` even though it has `px-5`/`sm:px-10`. Content sits flush to the viewport edge on mobile. Predates the public pages work.
+5. **Search-engine exclusion is a request.** Public pages send `noindex, nofollow`; that asks search engines not to list them and does not guarantee it. Anyone with the link can view a public page.
+6. **Existing owners.** Profiles published before the public-page consent exist have no page consent and get no public page until their owner opts in from the owner controls.

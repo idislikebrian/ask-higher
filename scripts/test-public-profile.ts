@@ -73,7 +73,9 @@ assert(!join.includes("Claim this profile") && !join.includes("Send claim link")
 assert(join.includes("profileStateCopy.signInButton") && join.includes("profileStateCopy.unsavedNote"), "Join flow must use the state copy.");
 assert(profileStateCopy.consentLabel === "I’m happy for this profile to be searchable.", "Search consent label must not change meaning.");
 assert(/anyone with the link can view/i.test(profileStateCopy.publicPageLabel), "Public-page label must say anyone with the link can view the page.");
-assert(/search engines/i.test(profileStateCopy.publicLinkNote) && /search engines/i.test(profileStateCopy.ownerPageOffNote) && /private/i.test(profileStateCopy.ownerPageOffNote) && /turn it off at any time|turn it off at any time/i.test(profileStateCopy.ownerPageOffNote), "Owner opt-in copy must cover link visibility, search engines, private contacts and revocation.");
+const searchEngineCopy = [profileStateCopy.publicLinkNote, profileStateCopy.ownerPageOffNote];
+assert(searchEngineCopy.every((text) => /we ask search engines not to list it/i.test(text) && /isn’t a guarantee/i.test(text) && !/isn’t listed by search engines/i.test(text)), "Public-page copy must say we ask search engines not to list it, without guaranteeing it.");
+assert(/private/i.test(profileStateCopy.ownerPageOffNote) && /turn it off at any time/i.test(profileStateCopy.ownerPageOffNote), "Owner opt-in copy must cover private contacts and revocation.");
 assert(/right away/i.test(profileStateCopy.ownerPageOnNote), "Owner on-state copy must say turning off is immediate.");
 assert(/anyone who has the link can view/i.test(profileStateCopy.publicLinkNote) && /private/i.test(profileStateCopy.publicLinkNote), "Public-link note must state link visibility and private contacts.");
 assert(join.includes("profileStateCopy.consentLabel") && join.includes("profileStateCopy.publicPageLabel") && join.includes("profileStateCopy.publicLinkNote"), "Publish step must use the consent copy.");
