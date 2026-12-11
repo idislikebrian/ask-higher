@@ -6,6 +6,13 @@ export type DiscoverabilityInput = {
   hasActiveDirectoryConsent: boolean;
 };
 
+export type PublicPageInput = DiscoverabilityInput & { hasActivePublicPageConsent: boolean };
+
+// The public /p/[id] page needs search consent AND its own page consent, on top of PUBLISHED and not deleted.
+export function isPublicPageVisible(profile: PublicPageInput): boolean {
+  return isProfileDiscoverable(profile) && profile.hasActivePublicPageConsent;
+}
+
 export function isProfileDiscoverable(profile: DiscoverabilityInput): boolean {
   return profile.status === "PUBLISHED"
     && profile.deletedAt === null

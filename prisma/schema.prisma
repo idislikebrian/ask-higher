@@ -77,6 +77,7 @@ enum ContactVisibility {
 
 enum ConsentType {
   DIRECTORY_SEARCH
+  PUBLIC_PROFILE_PAGE
 }
 
 enum ProfileOwnerRole {

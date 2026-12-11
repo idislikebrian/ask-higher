@@ -4,6 +4,7 @@ import { normalizeProjectName } from "@/lib/projects";
 import type { Profile, ProfileDraft } from "@/lib/types";
 
 const consentVersion = "directory-search-v1";
+const publicPageConsentVersion = "public-profile-page-v1";
 const toDbAskTypeMap = { Collaborators: "COLLABORATORS", Feedback: "FEEDBACK", Developer: "DEVELOPER", Designer: "DESIGNER", Funding: "FUNDING", Distribution: "DISTRIBUTION", Introduction: "INTRODUCTION", "Something else": "OTHER" } as const;
 
 export async function saveProfileDraft(draft: ProfileDraft, rawPayload: unknown, userId: string): Promise<{ state: "DRAFT" | "EXISTING_PROFILE"; profileId: string }> {
@@ -22,7 +23,7 @@ export async function saveProfileDraft(draft: ProfileDraft, rawPayload: unknown,
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export async function publishProfile(draft: ProfileDraft, rawPayload: unknown, userId: string): Promise<Profile> {
+export async function publishProfile(draft: ProfileDraft, rawPayload: unknown, userId: string, options: { publicPage?: boolean } = {}): Promise<Profile> {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
     const ownedPeople = await tx.profileOwner.findMany({ where: { userId, role: "OWNER", profile: { type: "PERSON" } }, select: { profileId: true } });
@@ -36,9 +37,12 @@ export async function publishProfile(draft: ProfileDraft, rawPayload: unknown, u
     await replaceProfileRelations(tx, profile.id, draft, now);
     await tx.consentRecord.updateMany({ where: { profileId: profile.id, type: "DIRECTORY_SEARCH", revokedAt: null }, data: { revokedAt: now } });
     await tx.consentRecord.create({ data: { profileId: profile.id, type: "DIRECTORY_SEARCH", version: consentVersion, grantedAt: now } });
+    // Public-page consent is separate and explicit: granted only when asked for, never revoked implicitly by republishing.
+    if (options.publicPage === true && !(await tx.consentRecord.findFirst({ where: { profileId: profile.id, type: "PUBLIC_PROFILE_PAGE", revokedAt: null } }))) await tx.consentRecord.create({ data: { profileId: profile.id, type: "PUBLIC_PROFILE_PAGE", version: publicPageConsentVersion, grantedAt: now } });
     await tx.profileSubmission.create({ data: { profileId: profile.id, rawPayload: JSON.parse(JSON.stringify(rawPayload)) as Prisma.InputJsonValue } });
+    const publicPage = (await tx.consentRecord.count({ where: { profileId: profile.id, type: "PUBLIC_PROFILE_PAGE", revokedAt: null } })) > 0;
 
-    return toProfile(profile, draft);
+    return { ...toProfile(profile, draft), publicPage };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
@@ -81,6 +85,22 @@ export async function setProfileVisibility(profileId: string, userId: string, st
     await assertOwnedPerson(tx, profileId, userId);
     return tx.profile.update({ where: { id: profileId }, data: { status, deletedAt: status === "PUBLISHED" ? null : undefined, publishedAt: status === "PUBLISHED" ? new Date() : undefined } });
   });
+}
+
+export async function setPublicPageConsent(profileId: string, userId: string, granted: boolean): Promise<{ publicPage: boolean }> {
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    await assertOwnedPerson(tx, profileId, userId);
+    const profile = await tx.profile.findUniqueOrThrow({ where: { id: profileId }, select: { status: true, deletedAt: true } });
+    if (granted) {
+      if (profile.status !== "PUBLISHED" || profile.deletedAt) throw new Error("Publish the profile before turning on its public page.");
+      if (!(await tx.consentRecord.findFirst({ where: { profileId, type: "PUBLIC_PROFILE_PAGE", revokedAt: null } }))) await tx.consentRecord.create({ data: { profileId, type: "PUBLIC_PROFILE_PAGE", version: publicPageConsentVersion, grantedAt: now } });
+    } else {
+      await tx.consentRecord.updateMany({ where: { profileId, type: "PUBLIC_PROFILE_PAGE", revokedAt: null }, data: { revokedAt: now } });
+    }
+    const visible = (await tx.profile.count({ where: { id: profileId, status: "PUBLISHED", deletedAt: null, AND: [{ consents: { some: { type: "DIRECTORY_SEARCH", revokedAt: null } } }, { consents: { some: { type: "PUBLIC_PROFILE_PAGE", revokedAt: null } } }] } })) > 0;
+    return { publicPage: visible };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
 export async function deleteOwnedProfile(profileId: string, userId: string) {

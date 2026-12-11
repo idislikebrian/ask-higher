@@ -1,4 +1,4 @@
-import { isProfileDiscoverable } from "@/lib/persistence/discoverability";
+import { isPublicPageVisible } from "@/lib/persistence/discoverability";
 
 // Pure visibility + shaping rules for the public /p/[id] page. The database query in
 // lib/public-profile-query.ts applies the same rules in `where`; this is defense in depth
@@ -44,14 +44,15 @@ export function canShowPublicContacts(preference: PublicProfileRow["contactPrefe
 
 export function toPublicProfile(row: PublicProfileRow): PublicProfile | null {
   if (row.type !== "PERSON") return null;
-  const discoverable = isProfileDiscoverable({
+  const visible = isPublicPageVisible({
     status: row.status,
     deletedAt: row.deletedAt,
     identityText: row.identityText,
     capabilityCount: row.skills.length,
     hasActiveDirectoryConsent: row.consents.some((consent) => consent.type === "DIRECTORY_SEARCH" && !consent.revokedAt),
+    hasActivePublicPageConsent: row.consents.some((consent) => consent.type === "PUBLIC_PROFILE_PAGE" && !consent.revokedAt),
   });
-  if (!discoverable) return null;
+  if (!visible) return null;
   return {
     id: row.id,
     displayName: row.displayName,

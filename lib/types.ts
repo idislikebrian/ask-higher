@@ -17,6 +17,8 @@ export interface Profile {
   projects: ProfileProject[]; projectDetails: Project[]; asks: Ask[]; timezone: string; contacts: { method: ContactMethod; value: string }[];
   contactPreference: ContactPreference | null; links: { label: string; url: string }[]; exclusions: MatchingExclusion[]; status: ProfileStatus;
   claimed: boolean; published: boolean; createdAt: string;
+  /** True only when the public /p/[id] page is actually visible (both consents active). Server-derived. */
+  publicPage?: boolean;
 }
 export interface ProfileDraft extends Omit<Profile, "id" | "createdAt"> {
   selectedProjects: Project[]; createdProjects: Project[]; customProjectDraft: string;

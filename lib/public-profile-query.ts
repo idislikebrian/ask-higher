@@ -5,10 +5,10 @@ import { toPublicProfile, type PublicProfile } from "@/lib/public-profile";
 export async function getPublicProfile(id: string): Promise<PublicProfile | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
   const row = await prisma.profile.findFirst({
-    where: { id, type: "PERSON", status: "PUBLISHED", deletedAt: null, consents: { some: { type: "DIRECTORY_SEARCH", revokedAt: null } } },
+    where: { id, type: "PERSON", status: "PUBLISHED", deletedAt: null, AND: [{ consents: { some: { type: "DIRECTORY_SEARCH", revokedAt: null } } }, { consents: { some: { type: "PUBLIC_PROFILE_PAGE", revokedAt: null } } }] },
     select: {
       id: true, type: true, status: true, deletedAt: true, displayName: true, identityText: true, timezone: true, contactPreference: true,
-      consents: { where: { type: "DIRECTORY_SEARCH", revokedAt: null }, select: { type: true, revokedAt: true } },
+      consents: { where: { revokedAt: null, type: { in: ["DIRECTORY_SEARCH", "PUBLIC_PROFILE_PAGE"] } }, select: { type: true, revokedAt: true } },
       skills: { select: { originalText: true, skill: { select: { canonicalName: true } } } },
       interests: { select: { originalText: true, interest: { select: { canonicalName: true } } } },
       asks: { where: { status: "ACTIVE" }, select: { type: true, detail: true, urgency: true, status: true } },

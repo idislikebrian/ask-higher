@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     const result = validatePublishPayload(rawPayload);
     if (!result.ok) return NextResponse.json({ errors: result.errors }, { status: 400 });
     const session = await requireSession();
-    const profile = await publishProfile(result.draft, rawPayload, session.user.id);
+    const profile = await publishProfile(result.draft, rawPayload, session.user.id, { publicPage: (rawPayload as { publicPageConsent?: unknown }).publicPageConsent === true });
     return NextResponse.json(profile, { status: 200 });
   } catch (error) {
     console.error("Profile publish failed", error);
