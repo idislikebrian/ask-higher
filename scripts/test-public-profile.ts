@@ -56,4 +56,11 @@ assert(profileStateCopy.signInButton === "Sign in to save this profile", "Sign-i
 const join = readFileSync("components/join-experience.tsx", "utf8");
 assert(!join.includes("Claim this profile") && !join.includes("Send claim link"), "Old claim copy still present.");
 assert(join.includes("profileStateCopy.signInButton") && join.includes("profileStateCopy.unsavedNote"), "Join flow must use the state copy.");
+assert(/anyone (with|who has) the link/i.test(profileStateCopy.consentLabel), "Consent label must say anyone with the link can view the page.");
+assert(/anyone who has the link can view/i.test(profileStateCopy.publicLinkNote) && /private/i.test(profileStateCopy.publicLinkNote), "Public-link note must state link visibility and private contacts.");
+assert(join.includes("profileStateCopy.consentLabel") && join.includes("profileStateCopy.publicLinkNote") && !join.includes("happy for this profile to be searchable.</span>"), "Publish step must use the updated consent copy.");
+assert(join.includes("directoryConsent: consent") && join.includes("disabled={!consent"), "Consent must remain an explicit checkbox gating Publish.");
+const page = readFileSync("app/p/[id]/page.tsx", "utf8");
+assert(page.includes('export const dynamic = "force-dynamic"'), "Public page must stay dynamic so revocation takes effect immediately.");
+assert(/index: false/.test(readFileSync("lib/public-profile.ts", "utf8")), "Public pages must stay noindex.");
 console.log("Public profile visibility, private-contact exclusion, metadata, query filter and draft-state copy invariants passed.");
